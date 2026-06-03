@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AVL Tree Visualizer</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background-color: #f2f2f2;
+    }
+    input, button {
+      padding: 8px;
+      margin: 5px;
+    }
+    #tree-container {
+      position: relative;
+      width: 100%;
+      height: 600px;
+      border: 1px solid #ccc;
+      margin-top: 20px;
+      overflow: auto;
+    }
+    .node {
+      position: absolute;
+      width: 60px;
+      height: 40px;
+      border-radius: 5px;
+      background: #3498db;
+      color: white;
+      line-height: 40px;
+      text-align: center;
+      transition: background 0.3s;
+      font-weight: bold;
+    }
+    svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+<h1>AVL Tree Visualizer</h1>
+
+<input type="number" id="valueInput" placeholder="Enter value">
+<button onclick="insert()">Insert</button>
+<button onclick="deleteValue()">Delete</button>
+<button onclick="traverse('preorder')">Preorder</button>
+<button onclick="traverse('inorder')">Inorder</button>
+<button onclick="traverse('postorder')">Postorder</button>
+<button onclick="traverseLevelOrder()">Level Order</button>
+
+<div id="tree-container">
+  <svg></svg>
+</div>
+
+<script>
+  class Node {
+    constructor(value) {
+      this.value = value;
+      this.left = null;
+      this.right = null;
+      this.height = 1;
+      this.x = 0;
+      this.y = 0;
+    }
+  }
+
+  let root = null;
+  const spacingY = 80;
+  const svg = document.querySelector("svg");
+  const treeContainer = document.getElementById("tree-container");
+
+  function height(n) {
+    return n ? n.height : 0;
+  }
+
+  function updateHeight(n) {
+    n.height = 1 + Math.max(height(n.left), height(n.right));
+  }
+
+  function getBalance(n) {
+    return n ? height(n.left) - height(n.right) : 0;
+  }
+
+  function rotateRight(y) {
+    const x = y.left;
+    const T2 = x.right;
+    x.right = y;
+    y.left = T2;
+    updateHeight(y);
+    updateHeight(x);
+    return x;
+  }
+
+  function rotateLeft(x) {
+    const y = x.right;
+    const T2 = y.left;
+    y.left = x;
+    x.right = T2;
+    updateHeight(x);
+    updateHeight(y);
+    return y;
+  }
+
+  function insertNode(node, value) {
+    if (!node) return new Node(value);
+
+    if (value < node.value) node.left = insertNode(node.left, value);
+    else if (value > node.value) node.right = insertNode(node.right, value);
+    else return node; // Duplicate not allowed
+
+    updateHeight(node);
+
+    const balance = getBalance(node);
+
+    // LL
+    if (balance > 1 && value < node.left.value)
+      return rotateRight(node);
+    // RR
+    if (balance < -1 && value > node.right.value)
+      return rotateLeft(node);
+    // LR
+    if (balance > 1 && value > node.left.value) {
+      node.left = rotateLeft(node.left);
+      return rotateRight(node);
+    }
+    // RL
+    if (balance < -1 && value < node.right.value) {
+      node.right = rotateRight(node.right);
+      return rotateLeft(node);
+    }
+
+    return node;
+  }
+
+  function insert() {
+    const value = parseInt(document.getElementById("valueInput").value);
+    if (isNaN(value)) return;
+    root = insertNode(root, value);
+    updatePositions(root, treeContainer.offsetWidth / 2, 40, treeContainer.offsetWidth / 4);
+    renderTree();
+    document.getElementById("valueInput").value = '';
+  }
+
+  function deleteNode(node, value) {
+    if (!node) return node;
+
+    if (value < node.value) {
+      node.left = deleteNode(node.left, value);
+    } if (value > node.value) {
+      node.right = deleteNode(node.right, value);
+    } else {
+      // Node with only one child or no child
+      if (!node.left) return node.right;
+      else if (!node.right) return node.left;
+
+      // Node with two children: Get the inorder successor (smallest in the right subtree)
+      const temp = minValueNode(node.right);
+      node.value = temp.value;
+      node.right = deleteNode(node.right, temp.value);
+    }
+
+    updateHeight(node);
+    const balance = getBalance(node);
+
+    // Balancing the tree
+    if (balance > 1 && getBalance(node.left) >= 0) return rotateRight(node);
+    if (balance > 1 && getBalance(node.left) < 0) {
+      node.left = rotateLeft(node.left);
+      return rotateRight(node);
+    }
+    if (balance < -1 && getBalance(node.right) <= 0) return rotateLeft(node);
+    if (balance < -1 && getBalance(node.right) > 0) {
+      node.right = rotateRight(node.right);
+      return rotateLeft(node);
+    }
+
+    return node;
+  }
+
+  function minValueNode(node) {
+    let current = node;
+    while (current.left) current = current.left;
+    return current;
+  }
+
+  function deleteValue() {
+    const value = parseInt(document.getElementById("valueInput").value);
+    if (isNaN(value)) return;
+    root = deleteNode(root, value);
+    updatePositions(root, treeContainer.offsetWidth / 2, 40, treeContainer.offsetWidth / 4);
+    renderTree();
+    document.getElementById("valueInput").value = '';
+  }
+
+  function updatePositions(node, x, y, offset) {
+    if (!node) return;
+    node.x = x;
+    node.y = y;
+    updatePositions(node.left, x - offset, y + spacingY, offset / 2);
+    updatePositions(node.right, x + offset, y + spacingY, offset / 2);
+  }
+
+  function renderTree() {
+    treeContainer.querySelectorAll(".node").forEach(e => e.remove());
+    svg.innerHTML = "";
+    drawNode(root);
+  }
+
+  function drawNode(node) {
+    if (!node) return;
+
+    const div = document.createElement("div");
+    div.className = "node";
+    div.style.left = `${node.x - 30}px`;
+    div.style.top = `${node.y}px`;
+    div.textContent = `${node.value} (BF: ${getBalance(node)})`; // Display balance factor
+    div.setAttribute("data-value", node.value);
+    treeContainer.appendChild(div);
+
+    if (node.left) {
+      drawLine(node.x, node.y + 20, node.left.x, node.left.y);
+      drawNode(node.left);
+    }
+    if (node.right) {
+      drawLine(node.x, node.y + 20, node.right.x, node.right.y);
+      drawNode(node.right);
+    }
+  }
+
+  function drawLine(x1, y1, x2, y2) {
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", x1);
+    line.setAttribute("y1", y1);
+    line.setAttribute("x2", x2);
+    line.setAttribute("y2", y2);
+    line.setAttribute("stroke", "#2c3e50");
+    line.setAttribute("stroke-width", "2");
+    svg.appendChild(line);
+  }
+
+  function traverse(type) {
+    const result = [];
+    if (type === "preorder") preorder(root, result);
+    else if (type === "inorder") inorder(root, result);
+    else if (type === "postorder") postorder(root, result);
+    animateTraversal(result);
+  }
+
+  function preorder(node, res) {
+    if (!node) return;
+    res.push(node.value);
+    preorder(node.left, res);
+    preorder(node.right, res);
+  }
+
+  function inorder(node, res) {
+    if (!node) return;
+    inorder(node.left, res);
+    res.push(node.value);
+    inorder(node.right, res);
+  }
+
+  function postorder(node, res) {
+    if (!node) return;
+    postorder(node.left, res);
+    postorder(node.right, res);
+    res.push(node.value);
+  }
+
+  function levelOrder(node) {
+    const result = [];
+    if (!node) return result;
+
+    const queue = [node];
+    while (queue.length) {
+      const current = queue.shift();
+      result.push(current.value);
+      if (current.left) queue.push(current.left);
+      if (current.right) queue.push(current.right);
+    }
+    return result;
+  }
+  function animateTraversal(traversal) {
+    const svg = document.getElementById("tree-container");
+    svg.innerHTML = "";
+
+    const nodes = traversal.map((value, index) => {
+        const node = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        node.setAttribute("x", index * 60);
+        node.setAttribute("y", 0);
+        node.setAttribute("width", 60);
+        node.setAttribute("height", 40);
+        node.setAttribute("fill", "#3498db"); // Default color for nodes
+        svg.appendChild(node);
+        return node;
+    });
+
+    let i = 0;
+    const interval = setInterval(() => {
+        if (i >= nodes.length) {
+            clearInterval(interval);
+            return;
+        }
+        nodes[i].setAttribute("fill", "#e74c3c"); // Highlight in red
+        i++;
+    }, 700);
+}
+
+  function traverseLevelOrder() {
+    const result = levelOrder(root);
+    animateTraversal(result);
+  }
+
+  function animateTraversal(values) {
+    const nodes = document.querySelectorAll('.node');
+    nodes.forEach(n => n.style.background = '#3498db');
+
+    let i = 0;
+    const interval = setInterval(() => {
+      if (i >= values.length) {
+        clearInterval(interval);
+        return;
+      }
+      const node = [...nodes].find(n => n.dataset.value == values[i]);
+      if (node) node.style.background = '#e74c3c'; // Highlight in red
+      i++;
+    }, 700);
+  }
+</script>
+
+</body>
+</html>
